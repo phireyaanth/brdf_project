@@ -43,6 +43,7 @@ set(SHAPE
         include/shape/Octahedron.h
         include/shape/Renderable.h
         include/shape/Sphere.h
+        include/shape/Teapot.h
         include/shape/Tetrahedron.h
         include/shape/Torus.h
         src/shape/Cube.cpp
@@ -53,6 +54,7 @@ set(SHAPE
         src/shape/Octahedron.cpp
         src/shape/Renderable.cpp
         src/shape/Sphere.cpp
+        src/shape/Teapot.cpp
         src/shape/Tetrahedron.cpp
         src/shape/Torus.cpp
 )

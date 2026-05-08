@@ -12,6 +12,7 @@
 #include "shape/Mesh.h"
 #include "shape/Octahedron.h"
 #include "shape/Sphere.h"
+#include "shape/Teapot.h"
 #include "shape/Tetrahedron.h"
 #include "shape/Torus.h"
 #include "util/Shader.h"
@@ -33,7 +34,7 @@ void App::run()
         processKeyInput(pWindow);
 
         // Send render commands to OpenGL server
-        glClearColor(0.2f, 0.3f, 0.3f, 1.0f);
+        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);  // black room: lights are sole illumination
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         render();
@@ -297,6 +298,22 @@ void App::initializeShadersAndObjects()
             )
     );
 
+    // 7th shape: Newell Utah teapot, procedurally generated from Bezier patches.
+    // Newell published the teapot in Z-up coordinates so we rotate -90 deg
+    // around X to align with our Y-up scene. Sits below the 2x3 grid as a
+    // hero piece showing how a measured BRDF varies across rich curvature
+    // (body / spout / handle / lid all at different orientations).
+    {
+        glm::mat4 teapotModel =
+                glm::translate(glm::mat4(1.0f), {0.0f, -3.7f, 0.0f}) *
+                glm::rotate(glm::mat4(1.0f), -glm::half_pi<float>(),
+                            glm::vec3(1.0f, 0.0f, 0.0f)) *
+                glm::scale(glm::mat4(1.0f), glm::vec3(0.4f));
+        shapes.emplace_back(
+                std::make_unique<Teapot>(pMerlShader.get(), teapotModel, 12)
+        );
+    }
+
     // Curated 6-material lineup: each one a distinct BRDF family so the scene
     // demonstrates the breadth of measured-reflectance behavior.
     //   chrome                   - pure metallic mirror
@@ -305,13 +322,14 @@ void App::initializeShadersAndObjects()
     //   pearl-paint              - pearlescent / color-shifting
     //   green-acrylic            - semi-gloss saturated acrylic
     //   two-layer-silver         - silver under clear lacquer (metallic coat)
-    static const char * kMerlFiles[6] = {
+    static const char * kMerlFiles[7] = {
         "BRDFDatabase/brdfs/chrome.binary",                  // sphere
         "BRDFDatabase/brdfs/specular-blue-phenolic.binary",  // cube
         "BRDFDatabase/brdfs/red-plastic.binary",             // torus
         "BRDFDatabase/brdfs/pearl-paint.binary",             // tetrahedron
         "BRDFDatabase/brdfs/green-acrylic.binary",           // octahedron
         "BRDFDatabase/brdfs/two-layer-silver.binary",        // cylinder
+        "BRDFDatabase/brdfs/pure-rubber.binary",             // teapot - vivid red rubber
     };
     merlTextures.resize(shapes.size());
     for (std::size_t i = 0; i < shapes.size(); ++i)

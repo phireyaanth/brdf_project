@@ -68,7 +68,7 @@ private:
     // Lighting (Phase 3).
     DirectionalLight sunLight {};
     std::vector<PointLight> pointLights;
-    glm::vec3 ambientColor {0.12f, 0.15f, 0.2f};  // subtle cool sky-tinted ambient
+    glm::vec3 ambientColor {0.02f, 0.02f, 0.02f};  // near-zero ambient for black-room aesthetic
 
     // Frontend GUI
     double timeElapsedSinceLastFrame {0.0};
