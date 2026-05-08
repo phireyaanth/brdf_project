@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(make -j4)",
+      "Read(//home/student/.claude/projects/**)",
+      "Read(//home/student/.claude/projects/-home-student-cse328-StonyBrookCSE328Graphics-Spring2026/**)",
+      "Bash(dmesg)",
+      "Bash(glxinfo)",
+      "Bash(cmake ..)",
+      "Bash(make)",
+      "Bash(pkill -TERM -f \"build/hw3\")",
+      "Bash(pkill -KILL -f \"build/hw3\")",
+      "Bash(pkill -x hw3)",
+      "Bash(LIBGL_ALWAYS_SOFTWARE=1 ./build/hw3)",
+      "WebSearch"
+    ]
+  }
+}
