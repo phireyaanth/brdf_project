@@ -35,28 +35,37 @@ set(UTIL
 )
 
 set(SHAPE
+        include/shape/CinquefoilKnot.h
         include/shape/Cube.h
         include/shape/Cylinder.h
         include/shape/GLShape.h
         include/shape/Line.h
         include/shape/Mesh.h
+        include/shape/MobiusStrip.h
         include/shape/Octahedron.h
+        include/shape/Pedestal.h
         include/shape/Renderable.h
+        include/shape/RoundedCube.h
         include/shape/Sphere.h
         include/shape/Teapot.h
         include/shape/Tetrahedron.h
         include/shape/Torus.h
+        include/shape/TrefoilKnot.h
         src/shape/Cube.cpp
         src/shape/Cylinder.cpp
         src/shape/GLShape.cpp
         src/shape/Line.cpp
         src/shape/Mesh.cpp
+        src/shape/MobiusStrip.cpp
         src/shape/Octahedron.cpp
+        src/shape/Pedestal.cpp
         src/shape/Renderable.cpp
+        src/shape/RoundedCube.cpp
         src/shape/Sphere.cpp
         src/shape/Teapot.cpp
         src/shape/Tetrahedron.cpp
         src/shape/Torus.cpp
+        src/shape/TrefoilKnot.cpp
 )
 
 set(ALL_INCLUDE_DIRS

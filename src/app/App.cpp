@@ -6,15 +6,20 @@
 #include "app/App.h"
 #include "brdf/MerlBRDF.h"
 #include "brdf/MerlTexture.h"
+#include "shape/CinquefoilKnot.h"
 #include "shape/Cube.h"
 #include "shape/Cylinder.h"
 #include "shape/Line.h"
 #include "shape/Mesh.h"
+#include "shape/MobiusStrip.h"
 #include "shape/Octahedron.h"
+#include "shape/Pedestal.h"
+#include "shape/RoundedCube.h"
 #include "shape/Sphere.h"
 #include "shape/Teapot.h"
 #include "shape/Tetrahedron.h"
 #include "shape/Torus.h"
+#include "shape/TrefoilKnot.h"
 #include "util/Shader.h"
 
 
@@ -147,6 +152,38 @@ void App::processKeyInput(GLFWwindow * window)
         app.camera.processKeyboard(Camera::kDown, app.timeElapsedSinceLastFrame);
     }
 
+    // F1..F4: toggle individual lights on/off (press-edge debounced).
+    auto handleFKey = [&](int key, bool & prev, bool & flag) {
+        bool down = glfwGetKey(window, key) == GLFW_PRESS;
+        if (down && !prev) flag = !flag;
+        prev = down;
+    };
+    handleFKey(GLFW_KEY_F1, app.prevF1, app.sunEnabled);
+    handleFKey(GLFW_KEY_F2, app.prevF2, app.point0Enabled);
+    handleFKey(GLFW_KEY_F3, app.prevF3, app.point1Enabled);
+    handleFKey(GLFW_KEY_F4, app.prevF4, app.point2Enabled);
+
+    // Showcase mode: number keys 0..7 toggle grid (0) vs single-shape view (1..7).
+    // Only register the change on a key transition so holding the key down
+    // doesn't repeatedly snap the camera every frame.
+    {
+        constexpr int kFirstKey = GLFW_KEY_0;
+        constexpr int kLastKey  = GLFW_KEY_7;
+        for (int k = kFirstKey; k <= kLastKey; ++k)
+        {
+            if (glfwGetKey(window, k) == GLFW_PRESS)
+            {
+                int desired = k - GLFW_KEY_0;
+                if (desired != app.activeView)
+                {
+                    app.activeView = desired;
+                    app.needsCameraSnap = true;
+                }
+                break;
+            }
+        }
+    }
+
     // Phase 11: move pointLights[0] (warm) with I/K (z), J/L (x), U/O (y).
     if (!app.pointLights.empty())
     {
@@ -220,41 +257,46 @@ void App::initializeShadersAndObjects()
             12.0f
     };
 
+    // Stage-light row: 3 point lights spaced horizontally above the scene,
+    // all at the same height and the same depth, like a row of theater spots
+    // on a horizontal bar. The showcase-mode "lights follow active shape"
+    // offset keeps this rig centered on whichever shape you're focused on.
     pointLights = {
-            PointLight {glm::vec3 {8.0f, 5.0f, 5.0f},   glm::vec3 {1.0f, 0.6f, 0.3f}, 8.0f},
-            PointLight {glm::vec3 {-8.0f, 5.0f, -5.0f}, glm::vec3 {0.3f, 0.6f, 1.0f}, 8.0f},
-            PointLight {glm::vec3 {0.0f, -3.0f, 4.0f},  glm::vec3 {0.7f, 0.9f, 1.0f}, 4.0f},
+            PointLight {glm::vec3 {-3.0f, 3.0f, 5.0f},  glm::vec3 {1.0f, 0.6f, 0.3f}, 8.0f},  // left,   warm orange (interactive)
+            PointLight {glm::vec3 { 0.0f, 3.0f, 5.0f},  glm::vec3 {0.3f, 0.6f, 1.0f}, 6.0f},  // center, cool blue
+            PointLight {glm::vec3 { 3.0f, 3.0f, 5.0f},  glm::vec3 {0.7f, 0.9f, 1.0f}, 6.0f},  // right,  cool sky
     };
 
-    // 2 x 3 grid of shapes centered on the origin in the xy-plane.
-    // Top row (y = +1.5):    Sphere   Cube         Torus
-    // Bottom row (y = -1.5): Tetra    Octahedron   Cylinder
+    // 4 + 3 layout (user-requested):
+    //   Top row    (y = +1.5):  Sphere    RoundedCube  Torus    Cylinder
+    //   Bottom row (y = -1.5):  Trefoil   Cinquefoil   Teapot
+    // All 7 shapes use measured MERL BRDFs via mesh.vert + merl.frag.
 
-    // Phase 10: all 6 shapes render with MERL data via mesh.vert + merl.frag.
-    // (Sphere was originally a tess-pipeline shape but Mesa LLVMpipe in this VM
-    //  silently drops tess output, so Sphere is now a procedural triangle mesh.)
-    // Material assignment per BRDF_PROJECT_SPEC.md §5.
+    // [0] Sphere - chrome
     shapes.emplace_back(
             std::make_unique<Sphere>(
                     pMerlShader.get(),
                     glm::vec3(0.0f, 0.0f, 0.0f),
                     0.7f,
-                    glm::vec3(1.0f),  // unused with MERL; kept for ctor signature
+                    glm::vec3(1.0f),
                     glm::translate(glm::mat4(1.0f), {-3.0f, 1.5f, 0.0f})
             )
     );
 
+    // [1] RoundedCube - blue phenolic
     shapes.emplace_back(
-            std::make_unique<Cube>(
+            std::make_unique<RoundedCube>(
                     pMerlShader.get(),
-                    "var/cube.txt",
                     glm::scale(
-                            glm::translate(glm::mat4(1.0f), {0.0f, 1.5f, 0.0f}),
-                            glm::vec3(1.4f)
-                    )
+                            glm::translate(glm::mat4(1.0f), {-1.0f, 1.5f, 0.0f}),
+                            glm::vec3(0.7f)
+                    ),
+                    0.45f,
+                    64, 64
             )
     );
 
+    // [2] Torus - red plastic
     shapes.emplace_back(
             std::make_unique<Torus>(
                     pMerlShader.get(),
@@ -262,32 +304,53 @@ void App::initializeShadersAndObjects()
                     0.22f,
                     32,
                     16,
-                    glm::translate(glm::mat4(1.0f), {3.0f, 1.5f, 0.0f})
+                    glm::translate(glm::mat4(1.0f), {1.0f, 1.5f, 0.0f})
             )
     );
 
+    // [3] Teapot - two-layer gold (TOP row's right slot - swapped with cylinder).
+    // Origin lowered so the body center sits at y=1.5 like the other top-row shapes.
+    {
+        glm::mat4 teapotModel =
+                glm::translate(glm::mat4(1.0f), {3.0f, 0.75f, 0.0f}) *
+                glm::rotate(glm::mat4(1.0f), -glm::half_pi<float>(),
+                            glm::vec3(1.0f, 0.0f, 0.0f)) *
+                glm::scale(glm::mat4(1.0f), glm::vec3(0.5f));
+        shapes.emplace_back(
+                std::make_unique<Teapot>(pMerlShader.get(), teapotModel, 12)
+        );
+    }
+
+    // [4] TrefoilKnot - pearl paint
     shapes.emplace_back(
-            std::make_unique<Tetrahedron>(
+            std::make_unique<TrefoilKnot>(
                     pMerlShader.get(),
-                    "var/tetrahedron.txt",
                     glm::scale(
                             glm::translate(glm::mat4(1.0f), {-3.0f, -1.5f, 0.0f}),
-                            glm::vec3(1.2f)
-                    )
+                            glm::vec3(0.7f)
+                    ),
+                    1.0f,
+                    0.2f,
+                    256, 24,
+                    2, 3
             )
     );
 
+    // [5] CinquefoilKnot - green acrylic
     shapes.emplace_back(
-            std::make_unique<Octahedron>(
+            std::make_unique<CinquefoilKnot>(
                     pMerlShader.get(),
-                    "var/octahedron.txt",
                     glm::scale(
                             glm::translate(glm::mat4(1.0f), {0.0f, -1.5f, 0.0f}),
-                            glm::vec3(0.7f)
-                    )
+                            glm::vec3(0.6f)
+                    ),
+                    1.0f,
+                    0.28f,
+                    256, 24
             )
     );
 
+    // [6] Cylinder - two-layer silver (BOTTOM row's right slot - swapped with teapot)
     shapes.emplace_back(
             std::make_unique<Cylinder>(
                     pMerlShader.get(),
@@ -298,20 +361,16 @@ void App::initializeShadersAndObjects()
             )
     );
 
-    // 7th shape: Newell Utah teapot, procedurally generated from Bezier patches.
-    // Newell published the teapot in Z-up coordinates so we rotate -90 deg
-    // around X to align with our Y-up scene. Sits below the 2x3 grid as a
-    // hero piece showing how a measured BRDF varies across rich curvature
-    // (body / spout / handle / lid all at different orientations).
+    // Showcase-mode pedestal: a small white-acrylic disk rendered beneath the
+    // active shape when the user picks single-shape view (keys 1..7).
+    pedestal = std::make_unique<Pedestal>(
+            pMerlShader.get(),
+            glm::mat4(1.0f),   // model is replaced per-frame in render()
+            1.2f, 0.15f, 64
+    );
     {
-        glm::mat4 teapotModel =
-                glm::translate(glm::mat4(1.0f), {0.0f, -3.7f, 0.0f}) *
-                glm::rotate(glm::mat4(1.0f), -glm::half_pi<float>(),
-                            glm::vec3(1.0f, 0.0f, 0.0f)) *
-                glm::scale(glm::mat4(1.0f), glm::vec3(0.4f));
-        shapes.emplace_back(
-                std::make_unique<Teapot>(pMerlShader.get(), teapotModel, 12)
-        );
+        MerlBRDF pedestalBrdf {"BRDFDatabase/brdfs/white-acrylic.binary"};
+        pedestalTexture = std::make_unique<MerlTexture>(pedestalBrdf);
     }
 
     // Curated 6-material lineup: each one a distinct BRDF family so the scene
@@ -323,13 +382,13 @@ void App::initializeShadersAndObjects()
     //   green-acrylic            - semi-gloss saturated acrylic
     //   two-layer-silver         - silver under clear lacquer (metallic coat)
     static const char * kMerlFiles[7] = {
-        "BRDFDatabase/brdfs/chrome.binary",                  // sphere
-        "BRDFDatabase/brdfs/specular-blue-phenolic.binary",  // cube
-        "BRDFDatabase/brdfs/red-plastic.binary",             // torus
-        "BRDFDatabase/brdfs/pearl-paint.binary",             // tetrahedron
-        "BRDFDatabase/brdfs/green-acrylic.binary",           // octahedron
-        "BRDFDatabase/brdfs/two-layer-silver.binary",        // cylinder
-        "BRDFDatabase/brdfs/pure-rubber.binary",             // teapot - vivid red rubber
+        "BRDFDatabase/brdfs/chrome.binary",                  // [0] sphere       (top-left)
+        "BRDFDatabase/brdfs/specular-blue-phenolic.binary",  // [1] roundedCube  (top)
+        "BRDFDatabase/brdfs/red-plastic.binary",             // [2] torus        (top)
+        "BRDFDatabase/brdfs/chrome.binary",                  // [3] teapot       (top-right) - same chrome as the sphere
+        "BRDFDatabase/brdfs/pearl-paint.binary",             // [4] trefoil      (bottom-left)
+        "BRDFDatabase/brdfs/green-acrylic.binary",           // [5] cinquefoil   (bottom-center)
+        "BRDFDatabase/brdfs/two-layer-silver.binary",        // [6] cylinder     (bottom-right)
     };
     merlTextures.resize(shapes.size());
     for (std::size_t i = 0; i < shapes.size(); ++i)
@@ -355,6 +414,31 @@ void App::render()
     pLineShader->setMat4("view", view);
     pLineShader->setMat4("projection", projection);
 
+    // Shape positions (used by both the lighting offset for showcase mode
+    // and the camera-snap logic below). Index aligned with `shapes`.
+    static const glm::vec3 kShapeCenters[7] = {
+            { -3.0f,  1.5f, 0.0f},   // [0] sphere
+            { -1.0f,  1.5f, 0.0f},   // [1] roundedCube
+            {  1.0f,  1.5f, 0.0f},   // [2] torus
+            // Teapot's model origin is at y=0.75; mesh body extends ~0.75 upward
+            // (after -90 X rotation and 0.5 scale), so body center is at y=1.5
+            // - same line as the rest of the top row.
+            {  3.0f,  1.5f, 0.0f},   // [3] teapot (body center)
+            { -3.0f, -1.5f, 0.0f},   // [4] trefoil
+            {  0.0f, -1.5f, 0.0f},   // [5] cinquefoil
+            {  3.0f, -1.5f, 0.0f},   // [6] cylinder
+    };
+
+    // In showcase mode the lights "follow" the active shape - we offset each
+    // point-light position by the shape's world center so the rig's relative
+    // geometry matches what it would be at the origin in grid mode. The
+    // directional sun is direction-only and needs no offset.
+    glm::vec3 lightOffset {0.0f};
+    if (activeView != 0)
+    {
+        lightOffset = kShapeCenters[activeView - 1];
+    }
+
     auto uploadLitShaderUniforms = [&](Shader & s) {
         s.use();
         s.setMat4("view", view);
@@ -364,15 +448,18 @@ void App::render()
 
         s.setVec3("sunLight.direction", sunLight.direction);
         s.setVec3("sunLight.color", sunLight.color);
-        s.setFloat("sunLight.intensity", sunLight.intensity);
+        s.setFloat("sunLight.intensity", sunLight.intensity * (sunEnabled ? 1.0f : 0.0f));
 
         s.setInt("numPointLights", static_cast<int>(pointLights.size()));
+        const bool pointEnabled[3] = {point0Enabled, point1Enabled, point2Enabled};
         for (std::size_t i = 0; i < pointLights.size(); ++i)
         {
             std::string base = "pointLights[" + std::to_string(i) + "].";
-            s.setVec3(base + "position", pointLights[i].position);
+            s.setVec3(base + "position", pointLights[i].position + lightOffset);
             s.setVec3(base + "color", pointLights[i].color);
-            s.setFloat(base + "intensity", pointLights[i].intensity);
+            float intensity = pointLights[i].intensity *
+                              ((i < 3 && pointEnabled[i]) ? 1.0f : 0.0f);
+            s.setFloat(base + "intensity", intensity);
         }
     };
 
@@ -385,14 +472,74 @@ void App::render()
     pSphereMerlShader->use();
     pSphereMerlShader->setInt("merlTexture", 0);
 
-    // Render. For shapes with an assigned MERL material, bind its 3D texture
-    // to unit 0 before issuing the draw call.
-    for (std::size_t i = 0; i < shapes.size(); ++i)
+    // (kShapeCenters declared earlier in this function for the lighting offset.)
+    // Per-shape pedestal y-offset (relative to shape center) so the disk sits
+    // just under the shape's lowest extent. Teapot extends upward from its
+    // model origin, so its pedestal sits near center.y.
+    static const float kPedestalYOffset[7] = {
+            -0.85f,  // sphere     (radius 0.7 + small gap)
+            -0.85f,  // roundedCube (radius 0.7 + gap)
+            -0.40f,  // torus      (small minor radius)
+            -0.65f,  // trefoil
+            -1.00f,  // mobius     (large radius)
+            -0.85f,  // cylinder
+            -0.05f,  // teapot     (extends up from center)
+    };
+
+    // Snap camera to a good viewing position when the active view just changed.
+    if (needsCameraSnap)
     {
-        if (i < merlTextures.size() && merlTextures[i])
+        glm::vec3 target;
+        if (activeView == 0)
         {
-            merlTextures[i]->bind(0);
+            // Grid mode: original wide camera position.
+            target = glm::vec3 {0.0f, 0.0f, 0.0f};
+            camera.position = glm::vec3 {0.0f, 0.0f, 10.0f};
+            camera.yaw   = -90.0f;
+            camera.pitch =   0.0f;
         }
-        shapes[i]->render(t);
+        else
+        {
+            target = kShapeCenters[activeView - 1];
+            // Showcase camera: a bit further back than the original tight framing,
+            // and tilted only slightly downward so the shape sits centered.
+            camera.position = target + glm::vec3 {0.0f, 1.0f, 5.0f};
+            camera.yaw   = -90.0f;   // looking down -Z
+            camera.pitch = -11.0f;   // gentle downward tilt
+        }
+        // Refresh cached front/right/up vectors via the public mouse-move hook.
+        camera.processMouseMovement(0.0, 0.0);
+        // Re-derive view matrix and re-upload to lit shaders for THIS frame.
+        view = camera.getViewMatrix();
+        auto resetView = [&](Shader & s) { s.use(); s.setMat4("view", view); };
+        resetView(*pMeshShader);
+        resetView(*pSphereShader);
+        resetView(*pMerlShader);
+        resetView(*pSphereMerlShader);
+        needsCameraSnap = false;
+    }
+
+    if (activeView == 0)
+    {
+        // Grid view: render all shapes (current behavior).
+        for (std::size_t i = 0; i < shapes.size(); ++i)
+        {
+            if (i < merlTextures.size() && merlTextures[i])
+            {
+                merlTextures[i]->bind(0);
+            }
+            shapes[i]->render(t);
+        }
+    }
+    else
+    {
+        // Single-shape view: render only the active shape (no pedestal — the
+        // user preferred a clean black-room look without it).
+        int idx = activeView - 1;
+        if (idx < static_cast<int>(merlTextures.size()) && merlTextures[idx])
+        {
+            merlTextures[idx]->bind(0);
+        }
+        shapes[idx]->render(t);
     }
 }

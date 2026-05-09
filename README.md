@@ -13,7 +13,7 @@ Deadline: 5/10/2026
 
 ## 1. Project Overview
 
-An interactive OpenGL renderer that demonstrates **data-driven BRDF rendering** using the **MERL 100 measured BRDF database** (Matusik et al. 2003). Seven geometric objects — the six required by the spec (sphere, torus, cube, cylinder, tetrahedron, octahedron) plus a bonus Newell Utah teapot — are each assigned a different measured material (chrome, red plastic, blue phenolic, two-layer silver, pearl paint, green acrylic, red rubber). They are lit by one warm directional sun plus three colored point lights (key, rim, fill); one point light is interactively movable so you can watch how each measured material responds to changing illumination. The scene is staged against a pure black background for a "studio / dark-room" aesthetic, which lets the BRDF highlights read clearly without environmental clutter.
+An interactive OpenGL renderer that demonstrates **data-driven BRDF rendering** using the **MERL 100 measured BRDF database** (Matusik et al. 2003). Seven geometric objects — sphere, rounded cube (superellipsoid), torus, trefoil knot, cinquefoil knot, cylinder, plus a bonus Newell Utah teapot — are each assigned a different measured material. Every shape has smooth normals so the measured BRDF varies continuously across the surface, revealing the material's full character; flat-faced shapes (cube, tetrahedron, octahedron) were intentionally replaced with smooth-normal procedural surfaces because each flat face would otherwise yield a uniform color (a single BRDF sample), hiding the very thing this project is meant to show. The scene is lit by one warm directional sun plus three colored point lights (key, rim, fill); one point light is interactively movable so you can watch how each measured material responds to changing illumination. The black backdrop is a deliberate "studio / dark-room" aesthetic that lets the BRDF highlights read cleanly without environmental clutter.
 
 "Data-driven" means the BRDF `f(l, v)` in the rendering equation is sampled from measured data stored in 3D textures, not computed from analytical models such as Phong, Cook-Torrance, GGX, or Disney.
 
@@ -52,19 +52,21 @@ MERL (Matusik et al. 2003) is a database of 100 isotropic BRDFs measured from re
 
 ## 5. Scene Composition & Materials
 
-The scene contains **seven shapes**: the six required by the spec plus a bonus Newell Utah teapot (1975, the canonical graphics test object) demonstrating how a single measured BRDF varies across rich curvature. Each shape uses a distinct material, chosen to span a wide range of BRDF families (mirror metal, lacquered phenolic, saturated plastic, pearlescent paint, semi-gloss acrylic, layered metallic-clearcoat, matte rubber).
+The scene contains **seven shapes**, all with smooth normals so each measured BRDF can show its full angular character. Three of the spec's flat-faced shapes (cube, tetrahedron, octahedron) were replaced with smooth-normal procedural surfaces (rounded cube, trefoil knot, cinquefoil knot); the originals' classes (`Cube.cpp`, `Tetrahedron.cpp`, `Octahedron.cpp`) remain in the codebase as available alternatives but are not instantiated by default. A bonus Newell Utah teapot (the canonical graphics test object since 1975) sits below the main grid as a hero piece.
 
-| Object        | MERL material                       | BRDF family / what it demonstrates                              |
-|---------------|-------------------------------------|------------------------------------------------------------------|
-| Sphere        | `chrome.binary`                     | Pure metallic mirror — sharp specular peak on smooth normals     |
-| Cube          | `specular-blue-phenolic.binary`     | Lacquered phenolic gloss — sharp highlight visible per face      |
-| Torus         | `red-plastic.binary`                | Saturated diffuse + crisp specular ring                          |
-| Tetrahedron   | `pearl-paint.binary`                | Pearlescent / multi-tone face shading                            |
-| Octahedron    | `green-acrylic.binary`              | Semi-gloss saturated acrylic — vivid facet variation             |
-| Cylinder      | `two-layer-silver.binary`           | Silver under clear lacquer — smooth metallic falloff             |
-| Teapot (bonus)| `pure-rubber.binary`                | Soft red rubber — body / spout / handle / lid sample one BRDF at many angles |
+Layout: **4 + 3 rows** — four shapes in the top row, three in the bottom row.
 
-The 2×3 grid of required shapes sits at the top half of the frame; the teapot sits below the grid as a hero piece. The black background is a deliberate "studio / dark-room" aesthetic — measured BRDFs read cleanly against neutral void, and the chrome sphere reads correctly as mostly-dark with floating highlights (chrome in a dark room *is* mostly dark since there is nothing for the mirror to reflect).
+| Slot              | Shape                                     | MERL material                     | What it demonstrates                                              |
+|-------------------|-------------------------------------------|-----------------------------------|-------------------------------------------------------------------|
+| Top, slot 1       | Sphere                                    | `chrome.binary`                   | Pure metallic mirror — sharp specular peak on smooth normals       |
+| Top, slot 2       | **Rounded cube** (superellipsoid)         | `specular-blue-phenolic.binary`   | Lacquered phenolic gloss; smooth-cubey silhouette with highlight sweep across rounded faces |
+| Top, slot 3       | Torus                                     | `red-plastic.binary`              | Saturated diffuse + crisp specular ring                            |
+| Top, slot 4       | **Teapot** (Newell Bezier patches)        | `specular-orange-phenolic.binary` | Lacquered orange phenolic — same family as the cube's blue-phenolic but in a warm gold-orange tone. Crisp specular highlights sweep across the body / spout / lid edges where lights reflect at the right angle |
+| Bottom, slot 1    | **Trefoil knot** (torus knot p=2, q=3)    | `pearl-paint.binary`              | Pearlescent paint on a 3-lobed knot — every direction of curvature samples a different BRDF point |
+| Bottom, slot 2    | **Cinquefoil knot** (torus knot p=3, q=5) | `green-acrylic.binary`            | Semi-gloss acrylic on a five-lobed knot — paired with the trefoil for a visual rhyme of "same family, different complexity" |
+| Bottom, slot 3    | Cylinder                                  | `two-layer-silver.binary`         | Silver under a clear lacquer — smooth metallic falloff             |
+
+The chrome sphere reads correctly as mostly-dark with floating highlights — chrome in a dark room *is* mostly dark since there is nothing for the mirror to reflect.
 
 ## 6. Build Instructions
 
@@ -104,10 +106,20 @@ The binary is currently named `hw3` because the CMake `project()` directive is i
 | `I` / `K`                 | Move controllable point light along Z   |
 | `J` / `L`                 | Move controllable point light along X   |
 | `U` / `O`                 | Move controllable point light along Y   |
+| `0`                       | Showcase mode: return to the 7-shape grid view (default) |
+| `1` – `7`                 | Showcase mode: switch to single-shape view of shape *N*; camera auto-snaps to a tidy framing |
+| `F1`                      | Toggle directional sun on / off |
+| `F2`                      | Toggle **left** stage light (`pointLights[0]` warm orange — the interactive one) |
+| `F3`                      | Toggle **center** stage light (`pointLights[1]` cool blue) |
+| `F4`                      | Toggle **right** stage light (`pointLights[2]` cool sky) |
+
+**Showcase / tab mode.** Press a number key from `1` to `7` to focus on a single shape (1=sphere, 2=rounded cube, 3=torus, 4=trefoil knot, 5=cinquefoil knot, 6=cylinder, 7=teapot). The selected shape floats centered against the black backdrop with the camera auto-snapped to a clean studio framing. The 3 point lights also "follow" the active shape so the rig's relative geometry matches what it would be at the origin in grid mode (the sun is direction-only and doesn't need to move). Press `0` to return to the grid. After snapping, you can still move the camera with `WASD`/`Up`/`Down` for a closer or angled look.
+
+**Light toggles** (`F1` – `F4`). Each light can be turned on or off individually so you can study how a single material responds to one specific light at a time — essential for understanding measured BRDFs. Disabled lights upload `intensity = 0` (no shader code change required); the change is purely on the C++ uniform-upload side. Useful experiments: turn off everything except `F1` (sun-only) to see how each material reads under a single overhead key, or turn off the sun and rim to isolate `pointLights[0]` while you move it around with `I/K/J/L/U/O`.
 
 ## 8. Implementation Notes
 
-- **Lighting**: 1 warm directional sun (intensity 12) + 3 point lights (warm orange key at `(8, 5, 5)` intensity 8, cool blue rim at `(-8, 5, -5)` intensity 8, cool fill from below at `(0, -3, 4)` intensity 4). The first point light is interactively movable.
+- **Lighting**: 1 warm directional sun (intensity 12) + 3 point lights arranged as a **horizontal stage-light row** at `y=3, z=5`: warm orange at `x=-3` (intensity 8, interactive), cool blue at `x=0` (intensity 6), cool sky at `x=+3` (intensity 6). The left stage light is interactively movable with I/K/J/L/U/O. In showcase mode the row "follows" the active shape so each single-shape view sees the same relative rig.
 - **Vertex shader** (`mesh.vert.glsl`, reused from starter) passes world-space position and normal to the fragment shader.
 - **Fragment shader** (`merl.frag.glsl`) implements the rendering equation:
   1. Loops over the directional light and all active point lights.
@@ -123,6 +135,9 @@ The binary is currently named `hw3` because the CMake `project()` directive is i
 - **Lights** (`Light.h`) are plain CPU-side structs (`PointLight`, `DirectionalLight`); each frame they are uploaded as struct-array uniforms.
 - **Sphere geometry — note**: the spec assumed an OpenGL tessellation-pipeline sphere (vert + tesc + tese + frag). On this development machine (Mesa 21.2.6 LLVMpipe in a VM), the tessellation pipeline silently produces zero fragments — programs link cleanly, draws raise no GL error, but no triangles reach the rasterizer. As a workaround the sphere was rewritten as a procedural CPU-generated UV-sphere mesh (`Sphere.cpp`) using the same `mesh.vert + merl.frag` pipeline as the other shapes. The original tess shader files (`sphere.vert.glsl`, `sphere.tesc.glsl`, `sphere.tese.glsl`) and the unused `pSphereShader`/`pSphereMerlShader` programs in `App.cpp` remain in the codebase but are no longer referenced.
 - **Teapot** (`Teapot.cpp`) is procedurally generated from the public-domain Newell Bezier patch data (32 cubic patches, 306 control points). CPU evaluator computes position and analytical normal `n = normalize(cross(∂P/∂u, ∂P/∂v))` for each grid point, then stitches into triangles. Same `Mesh` inheritance pattern as Torus and Cylinder.
+- **Rounded cube** (`RoundedCube.cpp`) is a superellipsoid with squareness exponent 0.5 (i.e. implicit form `|x|⁴ + |y|⁴ + |z|⁴ = 1`). Parametric form uses sign-preserving fractional powers; the analytical normal is `(sign(x)|x|³, sign(y)|y|³, sign(z)|z|³)` normalized.
+- **Trefoil knot** (`TrefoilKnot.cpp`) sweeps a circular cross-section along the (p=2, q=3) torus-knot curve. Frenet-style frames are propagated via Rodrigues rotation along the curve so the tube doesn't twist erratically; outward-radial direction in the local frame gives the per-vertex normal directly.
+- **Cinquefoil knot** (`CinquefoilKnot.h`, a thin wrapper around `TrefoilKnot.cpp` with `(p, q) = (3, 5)`) reuses the same swept-tube generator with parallel-transported Frenet-style frames. With p=3, q=5 instead of trefoil's p=2, q=3, the curve winds three times around the major axis while making five revolutions of the tube cross-section, producing a five-lobed knot.
 - **MSAA** (4×) is enabled via `glfwWindowHint(GLFW_SAMPLES, 4)` + `glEnable(GL_MULTISAMPLE)` for smooth edges.
 
 ## 9. Known Limitations
@@ -155,9 +170,10 @@ See [`RESEARCH_NOTES.md`](./RESEARCH_NOTES.md) for a brief comparative review of
 
 Three captured under default lighting (run `./build/hw3` from project root):
 
-- `screenshots/01-hero-full-scene.png` — wide shot of all 7 shapes against the black-room backdrop.
-- `screenshots/02-chrome-closeup.png` — close-up of the chrome sphere showing the warm key + cool fill highlights.
-- `screenshots/03-light-moved.png` — the same scene with `pointLights[0]` (the warm orange light) dragged to a grazing position via the `J`/`L`/`I`/`K`/`U`/`O` keys, to show how highlights track in real time.
+- `screenshots/01-hero-full-scene.png` — wide shot of all 7 shapes against the black-room backdrop (default grid view).
+- `screenshots/02-sphere-showcase.png` — showcase mode (key `1`): chrome sphere floating in black, with all four light highlights — sun + warm key + cool rim + cool fill — visible on its surface.
+- `screenshots/03-trefoil-showcase.png` — showcase mode (key `4`): pearl-paint trefoil knot. The three-lobed curvature lets a single measured BRDF be sampled at every `(l, v, n)` configuration on one mesh.
+- `screenshots/04-teapot-showcase.png` — showcase mode (key `7`): gold-paint Newell Utah teapot. The body / spout / handle / lid each pose at different orientations to the lights, so a single material samples its full angular response on one canonical graphics shape.
 
 ## 12. Implementation Status
 
@@ -165,7 +181,7 @@ Phases below correspond to [`BRDF_PROJECT_SPEC.md`](./BRDF_PROJECT_SPEC.md) §6.
 
 - [x] Phase 0 — HW3 starter builds and runs
 - [x] Phase 1 — Code read and understood
-- [x] Phase 2 — All 6 required shapes added (Cube, Octahedron, Torus, Cylinder + existing Sphere, Tetrahedron) **+ bonus Newell teapot**
+- [x] Phase 2 — All 6 spec shapes implemented (Cube, Octahedron, Torus, Cylinder + existing Sphere, Tetrahedron). The 3 flat-faced shapes (Cube, Tetrahedron, Octahedron) were later replaced in the active scene with smooth-normal procedural surfaces (RoundedCube, TrefoilKnot, CinquefoilKnot) so each pixel samples a different BRDF point — see Section 5. Plus a **bonus Newell Utah teapot** as the hero piece.
 - [x] Phase 3 — Multi-light Phong (1 directional + 2 point); later expanded to 1 directional + 3 point
 - [x] Phase 4 — Full MERL 100 in `BRDFDatabase/brdfs/`; loader reads from there directly
 - [x] Phase 5 — CPU MERL loader (`MerlBRDF`) reads and validates files

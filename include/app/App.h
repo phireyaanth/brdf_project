@@ -14,6 +14,7 @@
 class Shader;
 class Renderable;
 class MerlTexture;
+class Pedestal;
 
 
 class App : private Window
@@ -59,6 +60,23 @@ private:
 
     // Objects to render.
     std::vector<std::unique_ptr<Renderable>> shapes;
+
+    // Showcase mode: keys 0..7 toggle between grid view (0) and single-shape
+    // views (1..7). The pedestal renders beneath the active shape.
+    int activeView {0};   // 0 = grid view (default); 1..7 = single-shape showcase
+    int lastActiveView {-1};         // tracks change so we only snap camera on transitions
+    bool needsCameraSnap {true};     // snap on first frame too, for tidy startup
+    std::unique_ptr<Pedestal> pedestal;
+    std::unique_ptr<MerlTexture> pedestalTexture;
+
+    // Per-light enable flags toggled by F1..F4.
+    bool sunEnabled    {true};
+    bool point0Enabled {true};
+    bool point1Enabled {true};
+    bool point2Enabled {true};
+    // Press-edge debounce: track previous key state so holding the F key
+    // doesn't flicker the toggle every frame.
+    bool prevF1 {false}, prevF2 {false}, prevF3 {false}, prevF4 {false};
 
     // Viewing
     Camera camera {{0.0f, 0.0f, 10.0f}};

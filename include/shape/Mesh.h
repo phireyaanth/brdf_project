@@ -34,6 +34,11 @@ public:
 
     void render(float timeElapsedSinceLastFrame) override;
 
+    /// Replace the model matrix at runtime (used by App's showcase mode to
+    /// reposition the shared pedestal each frame). The protected `model`
+    /// member is inherited from GLShape.
+    void setModel(const glm::mat4 & m) { model = m; }
+
 protected:
     // Used for children inheriting this class, e.g., Tetrahedron
     Mesh(Shader * shader, const glm::mat4 & model);
