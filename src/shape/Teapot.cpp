@@ -72,12 +72,10 @@ void evaluatePatch(const int patchIndices[16], float u, float v,
         }
     }
     position = pos;
-    glm::vec3 n = glm::cross(du, dv);
+    // Newell patch winding gives cross(du,dv) facing inward for the body;
+    // flip so normals face outward and chrome BRDF can see the lights.
+    glm::vec3 n = glm::cross(dv, du);
     float len = glm::length(n);
-    // The patches at the lid top and body bottom have degenerate normals at
-    // the pole (one parameter direction collapses to a point). Use a stable
-    // fallback there - the next ring of vertices will have proper normals
-    // and the smooth shading interpolates across the gap.
     normal = (len > 1e-6f) ? (n / len) : glm::vec3 {0.0f, 0.0f, 1.0f};
 }
 

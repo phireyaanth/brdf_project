@@ -1,6 +1,7 @@
 #ifndef APP_H
 #define APP_H
 
+#include <array>
 #include <memory>
 #include <vector>
 
@@ -83,10 +84,30 @@ private:
     glm::mat4 view = glm::mat4(1.0f);
     glm::mat4 projection = glm::mat4(1.0f);
 
-    // Lighting (Phase 3).
+    // Lighting (Phase 3). These are the *active* env's values; F1-F4 toggle
+    // them and I/J/K/L/U/O move pointLights[0]. They are overwritten from the
+    // active Environment on every view change (keys 0..7).
     DirectionalLight sunLight {};
     std::vector<PointLight> pointLights;
     glm::vec3 ambientColor {0.02f, 0.02f, 0.02f};  // near-zero ambient for black-room aesthetic
+
+    // Per-view "own world" environment: each showcase view (1..7) has its own
+    // sun, point-light rig, ambient, background, and camera framing so each
+    // shape gets a fully distinct showroom. Grid view (0) uses gridEnvironment.
+    struct Environment
+    {
+        DirectionalLight        sun;
+        std::vector<PointLight> pointLights;     // absolute world positions
+        glm::vec3               ambientColor;
+        glm::vec3               backgroundColor; // glClearColor for this view
+        glm::vec3               cameraPosition;
+        float                   cameraYaw;
+        float                   cameraPitch;
+    };
+
+    Environment                  gridEnvironment;
+    std::array<Environment, 7>   shapeEnvironments;
+    glm::vec3                    clearColor {0.0f, 0.0f, 0.0f};
 
     // Frontend GUI
     double timeElapsedSinceLastFrame {0.0};

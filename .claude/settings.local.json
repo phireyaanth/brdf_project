@@ -12,7 +12,8 @@
       "Bash(pkill -KILL -f \"build/hw3\")",
       "Bash(pkill -x hw3)",
       "Bash(LIBGL_ALWAYS_SOFTWARE=1 ./build/hw3)",
-      "WebSearch"
+      "WebSearch",
+      "Bash(cmake --build /home/student/brdf_project/build)"
     ]
   }
 }

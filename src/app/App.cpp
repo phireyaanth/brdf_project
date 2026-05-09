@@ -39,7 +39,9 @@ void App::run()
         processKeyInput(pWindow);
 
         // Send render commands to OpenGL server
-        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);  // black room: lights are sole illumination
+        // clearColor is set per-view in render() so each showcase shape gets
+        // its own backdrop ("own world" feel). Grid view falls back to black.
+        glClearColor(clearColor.r, clearColor.g, clearColor.b, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         render();
@@ -248,24 +250,132 @@ void App::initializeShadersAndObjects()
                                                  "src/shader/sphere.tese.glsl",
                                                  "src/shader/merl.frag.glsl");
 
-    // Lighting setup: warm directional sun + warm-right key + cool-left rim
-    // + cool fill from below-front so flat-faced shapes get more BRDF angle
-    // variation per face.
-    sunLight = DirectionalLight {
-            glm::vec3 {-0.3f, -1.0f, -0.2f},
-            glm::vec3 {1.0f, 0.95f, 0.9f},
-            12.0f
+    // Per-view environments (Phase 12): each showcase shape gets its own
+    // sun + point-rig + ambient + background + camera so it feels like its
+    // own little showroom. Light positions are absolute world coords; each
+    // env's rig is built around the shape's world center.
+    //
+    // Shape world centers (must match kShapeCenters in render()):
+    //   [0] sphere     (-3.0, 1.5, 0.0)
+    //   [1] roundedCube(-1.0, 1.5, 0.0)
+    //   [2] torus      ( 1.0, 1.5, 0.0)
+    //   [3] teapot     ( 3.0, 1.5, 0.0)
+    //   [4] trefoil    (-3.0,-1.5, 0.0)
+    //   [5] cinquefoil ( 0.0,-1.5, 0.0)
+    //   [6] cylinder   ( 3.0,-1.5, 0.0)
+
+    // Grid view (key 0): the original neutral 3-light theater rig + black room.
+    gridEnvironment = Environment {
+            DirectionalLight {
+                    glm::vec3 {-0.3f, -1.0f, -0.2f},
+                    glm::vec3 { 1.0f,  0.95f, 0.9f},
+                    12.0f
+            },
+            {
+                    PointLight {glm::vec3 {-3.0f, 3.0f, 5.0f}, glm::vec3 {1.0f, 0.6f, 0.3f}, 8.0f},
+                    PointLight {glm::vec3 { 0.0f, 3.0f, 5.0f}, glm::vec3 {0.3f, 0.6f, 1.0f}, 6.0f},
+                    PointLight {glm::vec3 { 3.0f, 3.0f, 5.0f}, glm::vec3 {0.7f, 0.9f, 1.0f}, 6.0f},
+            },
+            glm::vec3 {0.02f, 0.02f, 0.02f},
+            glm::vec3 {0.0f,  0.0f,  0.0f},   // black room
+            glm::vec3 {0.0f,  0.0f,  10.0f},  // wide camera
+            -90.0f,
+            0.0f,
     };
 
-    // Stage-light row: 3 point lights spaced horizontally above the scene,
-    // all at the same height and the same depth, like a row of theater spots
-    // on a horizontal bar. The showcase-mode "lights follow active shape"
-    // offset keeps this rig centered on whichever shape you're focused on.
-    pointLights = {
-            PointLight {glm::vec3 {-3.0f, 3.0f, 5.0f},  glm::vec3 {1.0f, 0.6f, 0.3f}, 8.0f},  // left,   warm orange (interactive)
-            PointLight {glm::vec3 { 0.0f, 3.0f, 5.0f},  glm::vec3 {0.3f, 0.6f, 1.0f}, 6.0f},  // center, cool blue
-            PointLight {glm::vec3 { 3.0f, 3.0f, 5.0f},  glm::vec3 {0.7f, 0.9f, 1.0f}, 6.0f},  // right,  cool sky
+    // Helper: build a 3-point rig around a shape's world center using
+    // (x, y, z) offsets. Sun direction is absolute; ambient is plain RGB.
+    auto makeEnv = [](glm::vec3 center,
+                      DirectionalLight sun,
+                      std::array<PointLight, 3> rigRelative,
+                      glm::vec3 ambient,
+                      glm::vec3 bg,
+                      float pitch = -11.0f,
+                      glm::vec3 camOffset = {0.0f, 1.0f, 5.0f}) {
+        std::vector<PointLight> abs;
+        abs.reserve(3);
+        for (auto & pl : rigRelative)
+        {
+            abs.push_back(PointLight {pl.position + center, pl.color, pl.intensity});
+        }
+        return Environment {
+                sun, std::move(abs), ambient, bg,
+                center + camOffset, -90.0f, pitch
+        };
     };
+
+    // Shared white 3-point rig + white sun (mirrors the teapot's setup).
+    // Per-shape backgrounds and ambients are kept distinct.
+    const DirectionalLight kWhiteSun {{-0.3f, -1.0f, -0.2f}, {1.0f, 1.0f, 1.0f}, 10.0f};
+    const std::array<PointLight, 3> kWhiteRig {
+            PointLight {{ 0.0f, 4.0f, 0.0f}, {1.0f, 1.0f, 1.0f}, 8.0f},   // top
+            PointLight {{-4.0f, 0.5f, 2.0f}, {1.0f, 1.0f, 1.0f}, 7.0f},   // left
+            PointLight {{ 4.0f, 0.5f, 2.0f}, {1.0f, 1.0f, 1.0f}, 7.0f},   // right
+    };
+
+    // [0] Sphere - chrome (mirror): white rig on dark slate-blue.
+    shapeEnvironments[0] = makeEnv(
+            {-3.0f, 1.5f, 0.0f},
+            kWhiteSun, kWhiteRig,
+            {0.02f, 0.02f, 0.04f},
+            {0.04f, 0.05f, 0.10f}             // dark slate-blue
+    );
+
+    // [1] RoundedCube - specular-blue-phenolic: white rig on warm coal.
+    shapeEnvironments[1] = makeEnv(
+            {-1.0f, 1.5f, 0.0f},
+            kWhiteSun, kWhiteRig,
+            {0.03f, 0.02f, 0.02f},
+            {0.10f, 0.05f, 0.03f}             // warm coal
+    );
+
+    // [2] Torus - red plastic: white rig on deep crimson.
+    shapeEnvironments[2] = makeEnv(
+            {1.0f, 1.5f, 0.0f},
+            kWhiteSun, kWhiteRig,
+            {0.04f, 0.01f, 0.01f},
+            {0.12f, 0.02f, 0.03f}             // deep crimson
+    );
+
+    // [3] Teapot - brass: white rig on dark slate-blue.
+    shapeEnvironments[3] = makeEnv(
+            {3.0f, 1.5f, 0.0f},
+            kWhiteSun, kWhiteRig,
+            {0.02f, 0.02f, 0.04f},
+            {0.04f, 0.05f, 0.10f},            // dark slate-blue
+            -8.0f                             // teapot extends upward; less downward tilt
+    );
+
+    // [4] TrefoilKnot - pearl-paint: white rig on deep teal.
+    shapeEnvironments[4] = makeEnv(
+            {-3.0f, -1.5f, 0.0f},
+            kWhiteSun, kWhiteRig,
+            {0.02f, 0.03f, 0.03f},
+            {0.02f, 0.08f, 0.08f}             // deep teal
+    );
+
+    // [5] CinquefoilKnot - green acrylic: white rig on forest-dark.
+    shapeEnvironments[5] = makeEnv(
+            {0.0f, -1.5f, 0.0f},
+            kWhiteSun, kWhiteRig,
+            {0.02f, 0.04f, 0.02f},
+            {0.02f, 0.08f, 0.04f}             // forest dark
+    );
+
+    // [6] Cylinder - two-layer-silver: white rig on deep navy.
+    shapeEnvironments[6] = makeEnv(
+            {3.0f, -1.5f, 0.0f},
+            kWhiteSun, kWhiteRig,
+            {0.02f, 0.02f, 0.04f},
+            {0.02f, 0.04f, 0.10f}             // deep navy
+    );
+
+    // Seed the active lighting members from the grid env. render() copies the
+    // active env into these on every view change (keys 0..7).
+    sunLight     = gridEnvironment.sun;
+    pointLights  = gridEnvironment.pointLights;
+    ambientColor = gridEnvironment.ambientColor;
+    clearColor   = gridEnvironment.backgroundColor;
 
     // 4 + 3 layout (user-requested):
     //   Top row    (y = +1.5):  Sphere    RoundedCube  Torus    Cylinder
@@ -385,7 +495,7 @@ void App::initializeShadersAndObjects()
         "BRDFDatabase/brdfs/chrome.binary",                  // [0] sphere       (top-left)
         "BRDFDatabase/brdfs/specular-blue-phenolic.binary",  // [1] roundedCube  (top)
         "BRDFDatabase/brdfs/red-plastic.binary",             // [2] torus        (top)
-        "BRDFDatabase/brdfs/chrome.binary",                  // [3] teapot       (top-right) - same chrome as the sphere
+        "BRDFDatabase/brdfs/brass.binary",                   // [3] teapot       (top-right) - warm metallic, shiny like chrome but distinct
         "BRDFDatabase/brdfs/pearl-paint.binary",             // [4] trefoil      (bottom-left)
         "BRDFDatabase/brdfs/green-acrylic.binary",           // [5] cinquefoil   (bottom-center)
         "BRDFDatabase/brdfs/two-layer-silver.binary",        // [6] cylinder     (bottom-right)
@@ -429,16 +539,8 @@ void App::render()
             {  3.0f, -1.5f, 0.0f},   // [6] cylinder
     };
 
-    // In showcase mode the lights "follow" the active shape - we offset each
-    // point-light position by the shape's world center so the rig's relative
-    // geometry matches what it would be at the origin in grid mode. The
-    // directional sun is direction-only and needs no offset.
-    glm::vec3 lightOffset {0.0f};
-    if (activeView != 0)
-    {
-        lightOffset = kShapeCenters[activeView - 1];
-    }
-
+    // Each view's environment now defines absolute light positions, so we no
+    // longer offset by the active shape's center. Apply on view change below.
     auto uploadLitShaderUniforms = [&](Shader & s) {
         s.use();
         s.setMat4("view", view);
@@ -455,7 +557,7 @@ void App::render()
         for (std::size_t i = 0; i < pointLights.size(); ++i)
         {
             std::string base = "pointLights[" + std::to_string(i) + "].";
-            s.setVec3(base + "position", pointLights[i].position + lightOffset);
+            s.setVec3(base + "position", pointLights[i].position);
             s.setVec3(base + "color", pointLights[i].color);
             float intensity = pointLights[i].intensity *
                               ((i < 3 && pointEnabled[i]) ? 1.0f : 0.0f);
@@ -486,27 +588,23 @@ void App::render()
             -0.05f,  // teapot     (extends up from center)
     };
 
-    // Snap camera to a good viewing position when the active view just changed.
+    // View change: apply the active env's full world (lights, ambient, bg,
+    // camera). Copying into the live members keeps F1-F4 toggles and the
+    // I/J/K/L/U/O interactive light still working on this view's rig.
     if (needsCameraSnap)
     {
-        glm::vec3 target;
-        if (activeView == 0)
-        {
-            // Grid mode: original wide camera position.
-            target = glm::vec3 {0.0f, 0.0f, 0.0f};
-            camera.position = glm::vec3 {0.0f, 0.0f, 10.0f};
-            camera.yaw   = -90.0f;
-            camera.pitch =   0.0f;
-        }
-        else
-        {
-            target = kShapeCenters[activeView - 1];
-            // Showcase camera: a bit further back than the original tight framing,
-            // and tilted only slightly downward so the shape sits centered.
-            camera.position = target + glm::vec3 {0.0f, 1.0f, 5.0f};
-            camera.yaw   = -90.0f;   // looking down -Z
-            camera.pitch = -11.0f;   // gentle downward tilt
-        }
+        const Environment & env = (activeView == 0)
+                ? gridEnvironment
+                : shapeEnvironments[activeView - 1];
+
+        sunLight     = env.sun;
+        pointLights  = env.pointLights;
+        ambientColor = env.ambientColor;
+        clearColor   = env.backgroundColor;
+
+        camera.position = env.cameraPosition;
+        camera.yaw      = env.cameraYaw;
+        camera.pitch    = env.cameraPitch;
         // Refresh cached front/right/up vectors via the public mouse-move hook.
         camera.processMouseMovement(0.0, 0.0);
         // Re-derive view matrix and re-upload to lit shaders for THIS frame.
