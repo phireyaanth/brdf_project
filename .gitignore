@@ -1,3 +1,6 @@
+# MERL BRDF data files (download from https://zenodo.org/records/8101681)
+BRDFDatabase/brdfs/*.binary
+
 # General Apple stuff
 .DS_Store
 .AppleDouble
